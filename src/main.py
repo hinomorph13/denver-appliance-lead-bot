@@ -1,0 +1,84 @@
+"""Application entry point and polling loop."""
+
+import asyncio
+import logging
+
+from src.config import Settings
+from src.database import LeadDatabase
+from src.llm_filter import LLMFilter
+from src.scrapers.craigslist_scraper import CraigslistScraper
+from src.scrapers.reddit_scraper import RedditScraper
+from src.telegram_notifier import TelegramNotifier
+
+LOGGER = logging.getLogger(__name__)
+
+
+async def run() -> None:
+    settings = Settings()
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    )
+    database = LeadDatabase(settings.DB_PATH)
+    await database.open()
+    llm_filter = LLMFilter(settings)
+    notifier = TelegramNotifier(settings)
+    scrapers = (RedditScraper(settings), CraigslistScraper())
+    try:
+        while True:
+            LOGGER.info("Starting source scan")
+            for scraper in scrapers:
+                try:
+                    posts = await scraper.fetch_recent()
+                except Exception:
+                    LOGGER.exception(
+                        "Source scraper %s failed", type(scraper).__name__
+                    )
+                    continue
+
+                for post in posts:
+                    if await database.is_processed(post.source, post.external_id):
+                        continue
+                    try:
+                        lead = await llm_filter.classify(post)
+                    except Exception:
+                        LOGGER.exception(
+                            "LLM classification failed for %s", post.url
+                        )
+                        continue
+
+                    if lead.is_valid_lead:
+                        try:
+                            await notifier.send_lead(post, lead)
+                        except Exception:
+                            LOGGER.exception(
+                                "Telegram notification failed for %s", post.url
+                            )
+                            continue
+                        LOGGER.info("Sent lead notification for %s", post.url)
+                    await database.mark_processed(
+                        post.source,
+                        post.external_id,
+                        post.url,
+                        lead.is_valid_lead,
+                    )
+            LOGGER.info(
+                "Scan complete; next scan in %d minutes",
+                settings.CHECK_INTERVAL_MINUTES,
+            )
+            await asyncio.sleep(settings.CHECK_INTERVAL_MINUTES * 60)
+    finally:
+        await notifier.close()
+        await llm_filter.close()
+        await database.close()
+
+
+def main() -> None:
+    try:
+        asyncio.run(run())
+    except KeyboardInterrupt:
+        LOGGER.info("Shutdown requested")
+
+
+if __name__ == "__main__":
+    main()
