@@ -1,3 +1,18 @@
+import os, threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+def _start_health_server():
+    port = int(os.environ.get("PORT", 8080))
+    class H(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"OK")
+        def log_message(self, *a): pass
+    HTTPServer(("0.0.0.0", port), H).serve_forever()
+
+threading.Thread(target=_start_health_server, daemon=True).start()
+
 """Application entry point and polling loop."""
 
 import asyncio
