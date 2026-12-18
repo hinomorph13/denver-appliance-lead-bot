@@ -147,7 +147,11 @@ class RedditScraper(BaseScraper):
                 if element is not entry
             }
             title_element = entry_values.get("title")
-            title = title_element.text.strip() if title_element and title_element.text else ""
+            title = (
+                title_element.text.strip()
+                if title_element is not None and title_element.text
+                else ""
+            )
             content_element = entry_values.get("content")
             content_html = (
                 content_element.text
@@ -162,9 +166,13 @@ class RedditScraper(BaseScraper):
                 continue
 
             link_element = entry_values.get("link")
-            url = link_element.get("href") if link_element is not None else None
+            url = (
+                link_element.get("href")
+                if link_element is not None and link_element.get("href")
+                else None
+            )
             id_element = entry_values.get("id")
-            entry_id = id_element.text.strip() if id_element and id_element.text else ""
+            entry_id = id_element.text.strip() if id_element is not None and id_element.text else ""
             id_match = re.search(r"t3_([a-z0-9]+)", entry_id, re.IGNORECASE)
             if id_match:
                 external_id = id_match.group(1)
