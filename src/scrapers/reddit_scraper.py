@@ -10,28 +10,16 @@ import httpx
 from bs4 import BeautifulSoup
 
 from src.config import (
-    GEO_KEYWORDS,
     LOCAL_SUBREDDITS,
     SPECIALTY_SUBREDDITS,
     Settings,
 )
 from src.models import RawPost
-from src.scrapers.base import BaseScraper, has_candidate_keywords
+from src.scrapers.base import BaseScraper, contains_geo, has_candidate_keywords
 
 LOGGER = logging.getLogger(__name__)
 REDDIT_API = "https://oauth.reddit.com"
 REDDIT_PUBLIC = "https://www.reddit.com"
-
-
-def _contains_geo(text: str) -> bool:
-    lowered = text.casefold()
-    for location in GEO_KEYWORDS:
-        if location in {"CO", "303", "720", "983"}:
-            if re.search(rf"(?<!\w){re.escape(location.casefold())}(?!\w)", lowered):
-                return True
-        elif location.casefold() in lowered:
-            return True
-    return False
 
 
 class RedditScraper(BaseScraper):
@@ -119,7 +107,7 @@ class RedditScraper(BaseScraper):
             combined = f"{title}\n{text}"
             if not has_candidate_keywords(combined):
                 continue
-            if is_specialty and not _contains_geo(combined):
+            if is_specialty and not contains_geo(combined):
                 continue
             post_id = data.get("id")
             permalink = data.get("permalink")
@@ -170,7 +158,7 @@ class RedditScraper(BaseScraper):
             combined = f"{title}\n{text}"
             if not has_candidate_keywords(combined):
                 continue
-            if is_specialty and not _contains_geo(combined):
+            if is_specialty and not contains_geo(combined):
                 continue
 
             link_element = entry_values.get("link")

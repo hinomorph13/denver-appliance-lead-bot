@@ -5,6 +5,7 @@ import re
 
 from src.config import (
     BRAND_KEYWORDS,
+    GEO_KEYWORDS,
     ISSUE_KEYWORDS,
     WOLF_APPLIANCE_KEYWORDS,
 )
@@ -40,3 +41,14 @@ def has_brand_mention(text: str) -> bool:
     return any(term in normalized for term in BRAND_KEYWORDS if term != "wolf") or (
         re.search(r"\bwolf\b", normalized) is not None
     )
+
+
+def contains_geo(text: str) -> bool:
+    lowered = text.casefold()
+    for location in GEO_KEYWORDS:
+        if location in {"CO", "303", "720", "983"}:
+            if re.search(rf"(?<!\w){re.escape(location.casefold())}(?!\w)", lowered):
+                return True
+        elif location.casefold() in lowered:
+            return True
+    return False

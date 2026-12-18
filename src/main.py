@@ -29,13 +29,19 @@ threading.Thread(target=_start_health_server, daemon=True).start()
 
 import asyncio
 import logging
+from typing import Any
 
 from src.config import Settings
 from src.database import LeadDatabase
 from src.llm_filter import LLMFilter
 from src.scrapers.craigslist_scraper import CraigslistScraper
+from src.scrapers.facebook_scraper import FacebookScraper
+from src.scrapers.houzz_scraper import HouzzScraper
+from src.scrapers.nextdoor_scraper import NextdoorScraper
 from src.scrapers.reddit_scraper import RedditScraper
 from src.telegram_notifier import TelegramNotifier
+from src.scrapers.web_forum_scraper import WebForumScraper
+
 
 LOGGER = logging.getLogger(__name__)
 
@@ -50,17 +56,31 @@ async def run() -> None:
     await database.open()
     llm_filter = LLMFilter(settings)
     notifier = TelegramNotifier(settings)
-    scrapers = (RedditScraper(settings), CraigslistScraper())
+    core_scrapers: list[tuple[str, Any]] = [
+        ("Reddit", RedditScraper(settings)),
+        ("Craigslist", CraigslistScraper()),
+    ]
+    optional_scrapers: list[tuple[str, Any]] = []
+    if settings.ENABLE_HOUZZ:
+        optional_scrapers.append(("Houzz", HouzzScraper()))
+    if settings.ENABLE_WEB_SEARCH:
+        optional_scrapers.append(("WebForum", WebForumScraper()))
+    optional_scrapers.append(("Facebook", FacebookScraper(settings)))
+    optional_scrapers.append(("Nextdoor", NextdoorScraper(settings)))
+    scrapers: list[tuple[str, Any]] = []
+    for name, scraper in core_scrapers + optional_scrapers:
+        try:
+            scrapers.append((name, scraper))
+        except Exception:
+            LOGGER.exception("Failed to initialize %s scraper", name)
     try:
         while True:
             LOGGER.info("Starting source scan")
-            for scraper in scrapers:
+            for name, scraper in scrapers:
                 try:
                     posts = await scraper.fetch_recent()
                 except Exception:
-                    LOGGER.exception(
-                        "Source scraper %s failed", type(scraper).__name__
-                    )
+                    LOGGER.exception("Source scraper %s failed", name)
                     continue
 
                 for post in posts:

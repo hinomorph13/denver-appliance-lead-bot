@@ -92,6 +92,11 @@ class Settings(BaseSettings):
     REDDIT_USER_AGENT: str = "DenverApplianceLeadBot/1.0 (public lead monitoring)"
     CHECK_INTERVAL_MINUTES: int = Field(default=10, gt=0)
     DB_PATH: Path = Path("data/leads.db")
+    ENABLE_HOUZZ: bool = True
+    ENABLE_WEB_SEARCH: bool = True
+    FB_COOKIES: str = ""
+    FB_GROUP_URLS: str = ""
+    NEXTDOOR_COOKIES: str = ""
 
     @model_validator(mode="after")
     def validate_reddit_credentials(self) -> "Settings":
