@@ -4,10 +4,22 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 def _start_health_server():
     port = int(os.environ.get("PORT", 8080))
     class H(BaseHTTPRequestHandler):
-        def do_GET(self):
+        def _reply(self):
             self.send_response(200)
+            self.send_header("Content-Type", "text/plain")
             self.end_headers()
-            self.wfile.write(b"OK")
+            if self.command != "HEAD":
+                self.wfile.write(b"OK")
+        def do_GET(self):
+            if self.path.split("?", 1)[0] == "/ping":
+                self._reply()
+            else:
+                self.send_error(404)
+        def do_HEAD(self):
+            if self.path.split("?", 1)[0] == "/ping":
+                self._reply()
+            else:
+                self.send_error(404)
         def log_message(self, *a): pass
     HTTPServer(("0.0.0.0", port), H).serve_forever()
 
