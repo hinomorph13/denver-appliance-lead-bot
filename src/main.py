@@ -11,12 +11,12 @@ def _start_health_server():
             if self.command != "HEAD":
                 self.wfile.write(b"OK")
         def do_GET(self):
-            if self.path.split("?", 1)[0] == "/ping":
+            if self.path.split("?", 1)[0] in ("/", "/ping"):
                 self._reply()
             else:
                 self.send_error(404)
         def do_HEAD(self):
-            if self.path.split("?", 1)[0] == "/ping":
+            if self.path.split("?", 1)[0] in ("/", "/ping"):
                 self._reply()
             else:
                 self.send_error(404)
